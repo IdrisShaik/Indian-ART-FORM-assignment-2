@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Indian Art History Map</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            overflow: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        #header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            z-index: 1000;
+            text-align: center;
+        }
+
+        #header h1 {
+            color: #2c3e50;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            animation: fadeIn 1s ease-in;
+        }
+
+        #header p {
+            color: #7f8c8d;
+            font-size: 1.1em;
+            animation: fadeIn 1.5s ease-in;
+        }
+
+        #map {
+            flex: 1;
+            height: 100vh;
+            padding-top: 120px;
+        }
+
+        #sidebar {
+            position: absolute;
+            right: -400px;
+            top: 120px;
+            width: 400px;
+            height: calc(100vh - 120px);
+            background: linear-gradient(135deg, rgba(255,255,255,0.98), rgba(240,240,255,0.95));
+            backdrop-filter: blur(20px);
+            box-shadow: -5px 0 30px rgba(0,0,0,0.2);
+            transition: right 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            z-index: 999;
+            overflow-y: auto;
+            border-left: 3px solid #667eea;
+        }
+
+        #sidebar.active {
+            right: 0;
+        }
+
+        #sidebar-content {
+            padding: 30px;
+        }
+
+        #close-sidebar {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            cursor: pointer;
+            font-size: 20px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(255,107,107,0.3);
+        }
+
+        #close-sidebar:hover {
+            transform: rotate(90deg) scale(1.1);
+            background: #ff5252;
+        }
+
+        .location-title {
+            color: #2c3e50;
+            font-size: 2em;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+            animation: slideInRight 0.5s ease;
+        }
+
+        .location-subtitle {
+            color: #667eea;
+            font-size: 1.2em;
+            margin-bottom: 20px;
+            font-weight: 600;
+            animation: slideInRight 0.6s ease;
+        }
+
+        .location-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: fadeIn 0.8s ease;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 3em;
+        }
+
+        .location-description {
+            color: #34495e;
+            line-height: 1.8;
+            margin-bottom: 20px;
+            text-align: justify;
+            animation: fadeIn 1s ease;
+        }
+
+        .info-section {
+            background: rgba(102, 126, 234, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            animation: slideInRight 0.7s ease;
+        }
+
+        .info-section h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .info-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .info-section li {
+            padding: 5px 0;
+            color: #2c3e50;
+            position: relative;
+            padding-left: 20px;
+        }
+
+        .info-section li:before {
+            content: "▸";
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .period-tag {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 10px;
+            box-shadow: 0 4px 10px rgba(102, 126, 234, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .legend h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            box-shadow: 0 2px 5px rgba(102, 126, 234, 0.3);
+        }
+
+        .art-marker {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: 3px solid white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.5);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .art-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.7);
+        }
+
+        .art-marker:after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: rgba(102, 126, 234, 0.3);
+            transform: translate(-50%, -50%);
+            animation: ripple 2s infinite;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideInRight {
+            from { 
+                transform: translateX(50px);
+                opacity: 0;
+            }
+            to { 
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @keyframes ripple {
+            0% { 
+                width: 35px;
+                height: 35px;
+                opacity: 0.3;
+            }
+            100% { 
+                width: 55px;
+                height: 55px;
+                opacity: 0;
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .leaflet-popup-content {
+            margin: 15px;
+            font-size: 14px;
+            color: #2c3e50;
+        }
+
+        .popup-title {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .popup-button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            box-shadow: 0 4px 10px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .popup-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        @media (max-width: 768px) {
+            #sidebar {
+                width: 100%;
+                right: -100%;
+            }
+            
+            #header h1 {
+                font-size: 1.8em;
+            }
+            
+            .legend {
+                bottom: 10px;
+                left: 10px;
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="header">
+            <h1>🎨 Interactive Indian Art History Map</h1>
+            <p>Explore the rich tapestry of India's artistic heritage across centuries and regions</p>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div id="sidebar">
+            <button id="close-sidebar">×</button>
+            <div id="sidebar-content"></div>
+        </div>
+        
+        <div class="legend">
+            <h3>Map Legend</h3>
+            <div class="legend-item">
+                <div class="legend-color"></div>
+                <span>Art Historical Sites</span>
+            </div>
+            <div class="legend-item">
+                <span style="font-size: 0.9em; color: #7f8c8d;">Click markers for details</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script>
+        // Art locations data with complete information
+        const artLocations = [
+            {
+                name: "Ajanta Caves",
+                lat: 20.5519,
+                lng: 75.7033,
+                period: "2nd century BCE - 6th century CE",
+                style: "Buddhist Cave Paintings",
+                description: "The Ajanta Caves represent the pinnacle of ancient Indian rock-cut architecture and painting. These 30 caves showcase exquisite murals depicting Jataka tales and Buddhist mythology, featuring sophisticated techniques of perspective and emotion.",
+                highlights: [
+                    "Bodhisattva Padmapani painting",
+                    "Cave 1 ceiling decorations",
+                    "Dying Princess fresco"
+                ],
+                artists: ["Unknown ancient masters"],
+                significance: "UNESCO World Heritage Site, representing the golden age of Buddhist art in India"
+            },
+            {
+                name: "Mughal Miniature School - Delhi",
+                lat: 28.6139,
+                lng: 77.2090,
+                period: "16th - 18th century",
+                style: "Mughal Miniature Painting",
+                description: "Delhi, as the Mughal capital, became the epicenter of miniature painting that blended Persian, Indian, and Islamic artistic traditions. These paintings are characterized by their intricate details, vibrant colors, and naturalistic portrayal.",
+                highlights: [
+                    "Hamzanama illustrations",
+                    "Akbarnama manuscripts",
+                    "Portrait paintings of emperors"
+                ],
+                artists: ["Mir Sayyid Ali", "Abd al-Samad", "Basawan"],
+                significance: "Revolutionized Indian painting with new techniques of perspective and naturalism"
+            },
+            {
+                name: "Tanjore (Thanjavur)",
+                lat: 10.7867,
+                lng: 79.1378,
+                period: "16th century - present",
+                style: "Tanjore Painting",
+                description: "Tanjore paintings are renowned for their rich colors, surface richness, and compact composition. These devotional paintings often feature Hindu deities adorned with gold foil and precious stones.",
+                highlights: [
+                    "Gold leaf embellishments",
+                    "Krishna paintings",
+                    "Lakshmi portraits"
+                ],
+                artists: ["Traditional artisan families"],
+                significance: "Living tradition that continues to thrive, representing South Indian devotional art"
+            },
+            {
+                name: "Santiniketan",
+                lat: 23.6850,
+                lng: 87.6789,
+                period: "Early 20th century",
+                style: "Bengal School & Modern Indian Art",
+                description: "Founded by Rabindranath Tagore, Santiniketan became the cradle of modern Indian art. The Bengal School here pioneered a new artistic language that combined Indian traditions with modern sensibilities.",
+                highlights: [
+                    "Tagore's experimental paintings",
+                    "Folk art revival",
+                    "Asian art synthesis"
+                ],
+                artists: ["Rabindranath Tagore", "Nandalal Bose", "Benode Behari Mukherjee"],
+                significance: "Birthplace of modern Indian art education and nationalist art movement"
+            },
+            {
+                name: "Khajuraho",
+                lat: 24.8318,
+                lng: 79.9199,
+                period: "950 - 1050 CE",
+                style: "Chandela Temple Sculpture",
+                description: "The Khajuraho temples are famous for their nagara-style architectural symbolism and erotic sculptures. These temples represent the height of Indian temple sculpture art, depicting various aspects of life.",
+                highlights: [
+                    "Kandariya Mahadev Temple sculptures",
+                    "Celestial nymphs (Apsaras)",
+                    "Mithuna figures"
+                ],
+                artists: ["Chandela dynasty sculptors"],
+                significance: "UNESCO World Heritage Site, celebrating life through sacred art"
+            },
+            {
+                name: "Madurai",
+                lat: 9.9252,
+                lng: 78.1198,
+                period: "17th century",
+                style: "Nayak Period Architecture & Sculpture",
+                description: "The Meenakshi Temple complex in Madurai showcases the elaborate Dravidian architecture with its towering gopurams covered in thousands of colorful sculptures depicting Hindu mythology.",
+                highlights: [
+                    "Meenakshi Temple gopurams",
+                    "Hall of Thousand Pillars",
+                    "Musical pillars"
+                ],
+                artists: ["Nayak period artisans"],
+                significance: "Living temple tradition with continuous artistic additions over centuries"
+            },
+            {
+                name: "Rajasthan - Jaipur",
+                lat: 26.9124,
+                lng: 75.7873,
+                period: "16th - 19th century",
+                style: "Rajput Miniature Painting",
+                description: "Rajasthani miniature painting schools, particularly in Jaipur, developed distinct styles depicting court life, religious themes, and romantic poetry. Known for bold colors and stylized figures.",
+                highlights: [
+                    "Ragamala paintings",
+                    "Krishna Leela series",
+                    "Royal portraits"
+                ],
+                artists: ["Sahib Ram", "Various court painters"],
+                significance: "Preserved Indian painting traditions during Mughal dominance"
+            },
+            {
+                name: "Mahabalipuram",
+                lat: 12.6172,
+                lng: 80.1926,
+                period: "7th - 8th century CE",
+                style: "Pallava Rock-cut Architecture",
+                description: "This coastal town features magnificent rock-cut temples and sculptures, including the famous 'Descent of the Ganges' relief, showcasing Pallava dynasty artistic achievements.",
+                highlights: [
+                    "Arjuna's Penance relief",
+                    "Five Rathas",
+                    "Shore Temple"
+                ],
+                artists: ["Pallava dynasty sculptors"],
+                significance: "UNESCO World Heritage Site, pioneering rock-cut architecture in South India"
+            },
+            {
+                name: "Kolkata",
+                lat: 22.5726,
+                lng: 88.3639,
+                period: "19th - 20th century",
+                style: "Bengal Renaissance Art",
+                description: "Kolkata was the epicenter of the Bengal Renaissance, fostering a new artistic awakening that combined Western techniques with Indian themes, leading to the Bengal School of Art.",
+                highlights: [
+                    "Kalighat paintings",
+                    "Company paintings",
+                    "Modern Indian art movement"
+                ],
+                artists: ["Abanindranath Tagore", "Jamini Roy", "Gaganendranath Tagore"],
+                significance: "Birthplace of Indian nationalist art and modern artistic consciousness"
+            },
+            {
+                name: "Mumbai",
+                lat: 19.0760,
+                lng: 72.8777,
+                period: "20th century - present",
+                style: "Progressive Artists' Group",
+                description: "Mumbai became the hub of contemporary Indian art with the formation of the Progressive Artists' Group in 1947, revolutionizing Indian modern art with international modernist influences.",
+                highlights: [
+                    "Contemporary galleries",
+                    "Street art movement",
+                    "Bollywood poster art"
+                ],
+                artists: ["F.N. Souza", "M.F. Husain", "S.H. Raza"],
+                significance: "Center of India's contemporary art market and experimental art movements"
+            },
+            {
+                name: "Konark",
+                lat: 19.8876,
+                lng: 86.0945,
+                period: "13th century CE",
+                style: "Kalinga Temple Architecture",
+                description: "The Sun Temple at Konark is a stunning example of Kalinga architecture, designed as a colossal chariot with intricate stone carvings depicting daily life, mythology, and erotic art.",
+                highlights: [
+                    "Chariot wheels sculptures",
+                    "Surya deity carvings",
+                    "Erotic sculptures"
+                ],
+                artists: ["Eastern Ganga dynasty artisans"],
+                significance: "UNESCO World Heritage Site, architectural marvel of medieval India"
+            },
+            {
+                name: "Hampi",
+                lat: 15.3350,
+                lng: 76.4600,
+                period: "14th - 16th century",
+                style: "Vijayanagara Architecture & Sculpture",
+                description: "The ruins of Hampi showcase the grandeur of the Vijayanagara Empire through its temples, palaces, and sculptures that blend Dravidian architecture with Indo-Islamic influences.",
+                highlights: [
+                    "Vitthala Temple stone chariot",
+                    "Musical pillars",
+                    "Elephant stables"
+                ],
+                artists: ["Vijayanagara court artisans"],
+                significance: "UNESCO World Heritage Site, last great Hindu empire's artistic legacy"
+            }
+        ];
+
+        // Initialize map centered on India
+        const map = L.map('map', {
+            center: [22.0, 78.0],
+            zoom: 5,
+            minZoom: 4,
+            maxZoom: 18
+        });
+
+        // Add OpenStreetMap tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            opacity: 0.9
+        }).addTo(map);
+
+        // Store reference to sidebar
+        const sidebar = document.getElementById('sidebar');
+        const sidebarContent = document.getElementById('sidebar-content');
+
+        // Function to show location details in sidebar
+        function showLocationDetails(location) {
+            sidebarContent.innerHTML = `
+                <h2 class="location-title">${location.name}</h2>
+                <div class="location-subtitle">${location.style}</div>
+                <div class="location-image">🎨</div>
+                <p class="location-description">${location.description}</p>
+                
+                <div class="info-section">
+                    <h3>Key Highlights</h3>
+                    <ul>
+                        ${location.highlights.map(h => `<li>${h}</li>`).join('')}
+                    </ul>
+                </div>
+                
+                <div class="info-section">
+                    <h3>Notable Artists</h3>
+                    <ul>
+                        ${location.artists.map(a => `<li>${a}</li>`).join('')}
+                    </ul>
+                </div>
+                
+                <div class="info-section">
+                    <h3>Historical Significance</h3>
+                    <p style="color: #34495e; line-height: 1.6;">${location.significance}</p>
+                </div>
+                
+                <div class="period-tag">Period: ${location.period}</div>
+            `;
+            
+            sidebar.classList.add('active');
+        }
+
+        // Close sidebar function
+        document.getElementById('close-sidebar').addEventListener('click', function() {
+            sidebar.classList.remove('active');
+        });
+
+        // Create custom icon for markers
+        const artIcon = L.divIcon({
+            className: 'art-marker',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+            popupAnchor: [0, -12]
+        });
+
+        // Add markers for each location
+        artLocations.forEach(location => {
+            const marker = L.marker([location.lat, location.lng], { 
+                icon: artIcon,
+                title: location.name 
+            }).addTo(map);
+            
+            // Create popup content
+            const popupContent = `
+                <div class="popup-title">${location.name}</div>
+                <div style="color: #7f8c8d; margin: 5px 0;">${location.style}</div>
+                <div style="color: #95a5a6; font-size: 12px;">${location.period}</div>
+                <button class="popup-button" onclick='showLocationDetails(${JSON.stringify(location).replace(/'/g, "&apos;")})'> 
+                    View Details →
+                </button>
+            `;
+            
+            marker.bindPopup(popupContent);
+            
+            // Also show sidebar on marker click
+            marker.on('click', function() {
+                showLocationDetails(location);
+            });
+        });
+
+        // Close sidebar when clicking on map (not on markers)
+        map.on('click', function(e) {
+            if (!e.originalEvent.target.closest('.leaflet-marker-icon')) {
+                sidebar.classList.remove('active');
+            }
+        });
+
+        // Show welcome message after page loads
+        setTimeout(() => {
+            const welcomePopup = L.popup()
+                .setLatLng([22.0, 78.0])
+                .setContent('<div style="text-align: center; color: #667eea; font-weight: bold; padding: 5px;">🎨 Click any marker to explore Indian art history! 🎨</div>')
+                .openOn(map);
+            
+            setTimeout(() => {
+                map.closePopup(welcomePopup);
+            }, 4000);
+        }, 1000);
+    </script>
+</body>
+</html>
